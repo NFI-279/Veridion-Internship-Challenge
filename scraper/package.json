@@ -12,6 +12,7 @@
   "description": "",
   "dependencies": {
     "parquetjs-lite": "^0.8.7",
-    "playwright": "^1.57.0"
+    "playwright": "^1.57.0",
+    "psl": "^1.15.0"
   }
 }

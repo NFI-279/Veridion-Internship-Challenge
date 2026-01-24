@@ -1,4 +1,6 @@
-export function isValidHTML(response, data, url = 'unknown URL'){
+// Basically a function to see if the response us very likely an actual HTML document, and not garbage, binary, JSON, or empty
+
+export function isValidHTML(response, data, url){
     const contentType = response.headers.get('content-type');
 
      if (!contentType || !contentType.includes("text/html")) {
@@ -30,4 +32,4 @@ function case_insensitive_search(data, stringSearch) {
     return data.search(new RegExp(stringSearch, "i")) !== -1;
 }
 
-// TODO : Possibly we could gain performance by slicing the data to a certain size before we call regex. Issues could come with websites that dont have html & body tags in the first X characters(bytes).
+// I won't check for malformed html code, partial html for example
