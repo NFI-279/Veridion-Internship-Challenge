@@ -21,7 +21,7 @@ export async function fetchHTML(link, retried = false) {
     } catch (error) {
         if(!retried && shouldRetryWithHttp(error)){
             const httpLink = toHttp(link);
-            console.log('We re going to retry with HTTP !!!!!!!!!!!!!!!');
+            console.log('HTTPS Failed. Trying HTTP...');
             return fetchHTML(httpLink, true);
         }
 
@@ -37,30 +37,23 @@ function toHttp(url) {
 
 function shouldRetryWithHttp(error) {
     const cause = error?.cause;
-    if (!cause) return false;
 
-    if (typeof cause.code === 'string') {
-        if (cause.code.startsWith('ERR_SSL_') || cause.code.startsWith('CERT_')) {
+    const code = cause?.code || error?.code;
+
+    if (typeof code === 'string') {
+        if (code.startsWith('ERR_SSL_') || code.startsWith('CERT_')) {
             return true;
         }
-        if (['ENOTFOUND', 'ECONNRESET', 'ETIMEDOUT'].includes(cause.code)) {
-            return false;
-        }
+
+        if (['ENOTFOUND','ECONNRESET','ETIMEDOUT'].includes(code)) return false;
     }
 
-    if (typeof cause.reason === 'string') {
-        const r = cause.reason.toLowerCase();
-        if (r.includes('ssl') || r.includes('tls') || r.includes('handshake')) {
-            return true;
-        }
-    }
+    const reason = cause?.reason?.toLowerCase() || error?.reason?.toLowerCase() || '';
+    const message = cause?.message?.toLowerCase() || error?.message?.toLowerCase() || '';
 
-    if (typeof cause.message === 'string') {
-        const m = cause.message.toLowerCase();
-        if (m.includes('ssl') || m.includes('tls') || m.includes('certificate')) {
-            return true;
-        }
-    }
+    if (reason.includes('ssl') || reason.includes('tls') || reason.includes('handshake')) return true;
+    if (message.includes('ssl') || message.includes('tls') || message.includes('certificate')) return true;
 
     return false;
 }
+
