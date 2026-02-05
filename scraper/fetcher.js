@@ -1,5 +1,6 @@
 import { isValidHTML } from './sanityCheck.js';
 import { checkSignals } from './logoSignals.js';
+import fetch from 'node-fetch';
 export async function fetchHTML(link, retried = false) {
     try {
         const response = await fetch(link, { signal: AbortSignal.timeout(10000),  redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36" } }); // Add User-Agent

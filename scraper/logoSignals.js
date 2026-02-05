@@ -19,13 +19,13 @@ export function checkSignals(response, data, domain){
     'logo', 'brand', 'header', 'navbar', 'favicon.ico', 'alt="logo"'
     ];
 
-    const domainPatterns = [
+   const domainPatterns = domain ? [
     `${domain}-logo`,
     `${domain}-icon`,
     `alt="${domain} logo"`,
     `${domain}.png`,
     `${domain}.svg`
-    ];
+    ] : [];
 
     // Basically filters out HTML pages extremely unlikely to have logos. Start with the first 10 KB
 
@@ -47,18 +47,14 @@ export function checkSignals(response, data, domain){
 
 function helperSearcher(data, startIndex = 0, endIndex = data.length, patterns = []) {
     const limit = Math.min(endIndex, data.length);
+    const segment = data.slice(startIndex, limit).toLowerCase();
 
     for (const pattern of patterns) {
         const lowerPattern = pattern.toLowerCase();
 
-        let pos = startIndex;
-        while (pos < limit) {
-            // Check if current substring matches (case-insensitive)
-            if (data.substring(pos, pos + lowerPattern.length).toLowerCase() === lowerPattern) {
-                //console.log(`[LogoCheck] Matched pattern: ${pattern}`);
-                return true; // Early exit on first match
-            }
-            pos++;
+        if (segment.includes(lowerPattern)) {
+            //console.log(`[LogoCheck] Matched pattern: ${pattern}`);
+            return true; // Early exit on first match
         }
     }
 

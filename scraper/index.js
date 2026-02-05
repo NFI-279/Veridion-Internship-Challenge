@@ -8,6 +8,7 @@ import { createObjectCsvWriter } from 'csv-writer';
 
 const BATCH_SIZE = 30;
 const CONF_THRESHOLD = 40;
+const DOWNLOAD_CONCURRENCY = 5;
 
 const OUTPUT_JSON = './output/logos_metadata.json';
 const OUTPUT_CSV = './output/logos_metadata.csv';
@@ -42,7 +43,7 @@ function logProgress() {
 
 async function processBatch(batch) {
   const results = await Promise.all(batch.map(r => fetchHTML(`https://${r.domain}`)));
-  const downloadPromises = [];
+  const downloadTasks = [];
 
   for (let i = 0; i < results.length; i++) {
     completed++;
@@ -52,15 +53,34 @@ async function processBatch(batch) {
     if (result.success) {
       const parsed = parser({ html: result.html, domain, baseUrl: `https://${domain}` });
       if (parsed && parsed.confidence >= CONF_THRESHOLD) {
-        downloadPromises.push(downloadLogo(parsed));
+        downloadTasks.push(() => downloadLogo(parsed));
       }
     }
 
     logProgress();
   }
 
-  const downloads = await Promise.all(downloadPromises);
+  const downloads = await runWithConcurrency(downloadTasks, DOWNLOAD_CONCURRENCY);
   downloads.forEach(d => { if (d) metadata.push(d); });
+}
+
+async function runWithConcurrency(tasks, limit) {
+  const results = [];
+  let index = 0;
+
+  async function worker() {
+    while (index < tasks.length) {
+      const current = index++;
+      results[current] = await tasks[current]();
+    }
+  }
+
+  const workers = Array.from(
+    { length: Math.min(limit, tasks.length) },
+    () => worker()
+  );
+  await Promise.all(workers);
+  return results;
 }
 
 while (record = await cursor2.next()) {
