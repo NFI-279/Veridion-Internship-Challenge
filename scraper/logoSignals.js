@@ -34,11 +34,10 @@ export function checkSignals(response, data, domain){
         return true;
     } else { // Didn't find the tags. Though it's very unlikely that we'll find them in the rest of the file, we'll go from the 10KB to the end of the file to look for them also
         //console.log(`[LogoCheck] Rejected: No strong logo signals found in the first slice. Continuing to the end of the file.`);
-        if(domain){
-            if (helperSearcher(data, 10240, data.length, [...genericPatterns, ...domainPatterns])){
-                //console.log(`[LogoCheck][${domain}] Passed: Logo signals detected`);
-                return true;
-            }
+        const patternsToCheck = domain ? [...genericPatterns, ...domainPatterns] : genericPatterns;
+        if (helperSearcher(data, 10240, data.length, patternsToCheck)){
+            //console.log(`[LogoCheck][${domain}] Passed: Logo signals detected`);
+            return true;
         }
         return false;
     }

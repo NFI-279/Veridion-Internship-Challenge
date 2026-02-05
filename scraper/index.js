@@ -8,6 +8,7 @@ import { createObjectCsvWriter } from 'csv-writer';
 
 const BATCH_SIZE = 30;
 const CONF_THRESHOLD = 40;
+const FETCH_CONCURRENCY = 10;
 const DOWNLOAD_CONCURRENCY = 5;
 
 const OUTPUT_JSON = './output/logos_metadata.json';
@@ -17,14 +18,7 @@ fs.mkdirSync(path.dirname(OUTPUT_JSON), { recursive: true });
 const reader = await parquet.ParquetReader.openFile('../data/logos.snappy.parquet');
 const cursor = reader.getCursor(['domain']);
 
-// Count total for progress
-let total = 0, record;
-while (record = await cursor.next()) total++;
-await reader.close();
-
-// Reopen for processing
-const reader2 = await parquet.ParquetReader.openFile('../data/logos.snappy.parquet');
-const cursor2 = reader2.getCursor(['domain']);
+const total = getTotalRows(reader);
 
 let batch = [], completed = 0;
 const startTime = Date.now();
@@ -33,16 +27,23 @@ const metadata = [];
 function logProgress() {
   const elapsed = (Date.now() - startTime) / 1000;
   const speed = completed / elapsed;
-  const percent = ((completed / total) * 100).toFixed(1);
-  const remaining = total - completed;
-  const eta = speed > 0 ? Math.round(remaining / speed) : 0;
-  process.stdout.write(
-    `\rProgress: ${completed}/${total} (${percent}%) | Speed: ${speed.toFixed(2)} sites/s | ETA: ${eta}s`
-  );
+  if (total) {
+      const percent = ((completed / total) * 100).toFixed(1);
+      const remaining = total - completed;
+      const eta = speed > 0 ? Math.round(remaining / speed) : 0;
+      process.stdout.write(
+        `\rProgress: ${completed}/${total} (${percent}%) | Speed: ${speed.toFixed(2)} sites/s | ETA: ${eta}s`
+      );
+    } else {
+      process.stdout.write(
+        `\rProgress: ${completed} | Speed: ${speed.toFixed(2)} sites/s`
+      );
+    }
 }
 
 async function processBatch(batch) {
-  const results = await Promise.all(batch.map(r => fetchHTML(`https://${r.domain}`)));
+  const fetchTasks = batch.map(record => () => fetchHTML(`https://${record.domain}`));
+  const results = await runWithConcurrency(fetchTasks, FETCH_CONCURRENCY);
   const downloadTasks = [];
 
   for (let i = 0; i < results.length; i++) {
@@ -64,6 +65,15 @@ async function processBatch(batch) {
   downloads.forEach(d => { if (d) metadata.push(d); });
 }
 
+function getTotalRows(readerInstance) {
+  const metadata = readerInstance?.metadata;
+  if (typeof metadata?.num_rows === 'number') return metadata.num_rows;
+  const rowGroups = metadata?.row_groups;
+  if (!Array.isArray(rowGroups)) return null;
+  const totalRows = rowGroups.reduce((sum, group) => sum + (group.num_rows || 0), 0);
+  return totalRows || null;
+}
+
 async function runWithConcurrency(tasks, limit) {
   const results = [];
   let index = 0;
@@ -83,7 +93,8 @@ async function runWithConcurrency(tasks, limit) {
   return results;
 }
 
-while (record = await cursor2.next()) {
+let record;
+while (record = await cursor.next()) {
   batch.push(record);
   if (batch.length >= BATCH_SIZE) {
     await processBatch(batch);
@@ -93,7 +104,7 @@ while (record = await cursor2.next()) {
 
 // leftover
 if (batch.length) await processBatch(batch);
-await reader2.close();
+await reader.close();
 console.log('\nDone.');
 
 // Exporting metadata

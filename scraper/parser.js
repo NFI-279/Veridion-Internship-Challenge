@@ -6,14 +6,25 @@ function normalizeUrl(src, baseUrl) {
   catch { return null; }
 }
 
+function extractFromSrcset(srcset, baseUrl) {
+  if (!srcset) return null;
+  const first = srcset
+    .split(',')
+    .map(part => part.trim().split(' ')[0])
+    .filter(Boolean)[0];
+  return first ? normalizeUrl(first, baseUrl) : null;
+}
+
 function scoreCandidate(c, domain) {
   let score = 0;
   const d = domain.split('.')[0].toLowerCase();
 
   if (c.type === 'icon') score += 30;
   if (c.type === 'svg') score += 25;
+  if (c.type === 'meta') score += 20;
 
   if (c.src && /logo|brand/i.test(c.src)) score += 25;
+  if (c.src && /favicon/i.test(c.src)) score += 15;
   if (c.alt && c.alt.toLowerCase().includes(d)) score += 20;
   if (c.className && /logo|brand/i.test(c.className)) score += 15;
 
@@ -31,7 +42,7 @@ export function parser({ html, domain, baseUrl }) {
 
   // IMG tags
   $('img').each((_, el) => {
-    const src = normalizeUrl($(el).attr('src'), baseUrl);
+    const src = normalizeUrl($(el).attr('src'), baseUrl) || extractFromSrcset($(el).attr('srcset'), baseUrl);
     if (!src) return;
     candidates.push({
       type: 'img',
@@ -49,6 +60,30 @@ export function parser({ html, domain, baseUrl }) {
     if (!src) return;
     candidates.push({ type: 'icon', src });
   });
+
+  $('link[rel~="apple-touch-icon"]').each((_, el) => {
+    const src = normalizeUrl($(el).attr('href'), baseUrl);
+    if (!src) return;
+    candidates.push({ type: 'icon', src });
+  });
+
+  // Meta-based images
+  $('meta[property="og:image"], meta[name="twitter:image"], meta[name="msapplication-TileImage"]').each((_, el) => {
+    const src = normalizeUrl($(el).attr('content'), baseUrl);
+    if (!src) return;
+    candidates.push({ type: 'meta', src });
+  });
+
+  $('link[rel="mask-icon"]').each((_, el) => {
+    const src = normalizeUrl($(el).attr('href'), baseUrl);
+    if (!src) return;
+    candidates.push({ type: 'icon', src });
+  });
+
+  const fallbackFavicon = normalizeUrl('/favicon.ico', baseUrl);
+  if (fallbackFavicon) {
+    candidates.push({ type: 'icon', src: fallbackFavicon });
+  }
 
   // Inline SVG placeholders (skip download)
   $('svg').each((_, el) => {

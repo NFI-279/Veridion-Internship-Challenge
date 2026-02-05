@@ -1,9 +1,13 @@
 // Basically a function to see if the response us very likely an actual HTML document, and not garbage, binary, JSON, or empty
 
 export function isValidHTML(response, data, url){
-    const contentType = response.headers.get('content-type');
+    const contentType = response.headers.get('content-type') || '';
+    const isHtmlType =
+      contentType.includes('text/html') ||
+      contentType.includes('application/xhtml+xml') ||
+      contentType === '';
 
-     if (!contentType || !contentType.includes("text/html")) {
+    if (!isHtmlType) {
         /*console.log(`[SanityCheck][${url}] Rejected: Invalid content-type: ${contentType || "none"}`);*/
         return false;
     }
@@ -14,8 +18,8 @@ export function isValidHTML(response, data, url){
         return false;
     }
 
-    if (!case_insensitive_search(data, "<body")) {
-        /*console.log(`[SanityCheck][${url}] Rejected: Missing <body> tag`);*/
+     if (!case_insensitive_search(data, "<body") && !case_insensitive_search(data, "<head")) {
+        /*console.log(`[SanityCheck][${url}] Rejected: Missing <body>/<head> tag`);*/
         return false;
     }
 
@@ -31,5 +35,3 @@ export function isValidHTML(response, data, url){
 function case_insensitive_search(data, stringSearch) {
     return data.search(new RegExp(stringSearch, "i")) !== -1;
 }
-
-// I won't check for malformed html code, partial html for example
