@@ -21,11 +21,11 @@ export async function fetchHTML(link, retried = false) {
     } catch (error) {
         if(!retried && shouldRetryWithHttp(error)){
             const httpLink = toHttp(link);
-            console.log('HTTPS Failed. Trying HTTP...');
+           /*console.log('HTTPS Failed. Trying HTTP...');*/
             return fetchHTML(httpLink, true);
         }
 
-        console.log('Could not access the website:', error);
+        /*console.log('Could not access the website:', error);*/
         return { success: false, reason: "Network error" };
     }
 }
@@ -56,4 +56,3 @@ function shouldRetryWithHttp(error) {
 
     return false;
 }
-

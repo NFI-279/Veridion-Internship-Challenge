@@ -30,13 +30,13 @@ export function checkSignals(response, data, domain){
     // Basically filters out HTML pages extremely unlikely to have logos. Start with the first 10 KB
 
     if (helperSearcher(data, 0, 10240, genericPatterns)){
-         console.log(`[LogoCheck][${domain}] Passed: Logo signals detected`);
+         //console.log(`[LogoCheck][${domain}] Passed: Logo signals detected`);
         return true;
     } else { // Didn't find the tags. Though it's very unlikely that we'll find them in the rest of the file, we'll go from the 10KB to the end of the file to look for them also
-        console.log(`[LogoCheck] Rejected: No strong logo signals found in the first slice. Continuing to the end of the file.`);
+        //console.log(`[LogoCheck] Rejected: No strong logo signals found in the first slice. Continuing to the end of the file.`);
         if(domain){
             if (helperSearcher(data, 10240, data.length, [...genericPatterns, ...domainPatterns])){
-                console.log(`[LogoCheck][${domain}] Passed: Logo signals detected`);
+                //console.log(`[LogoCheck][${domain}] Passed: Logo signals detected`);
                 return true;
             }
         }
@@ -55,7 +55,7 @@ function helperSearcher(data, startIndex = 0, endIndex = data.length, patterns =
         while (pos < limit) {
             // Check if current substring matches (case-insensitive)
             if (data.substring(pos, pos + lowerPattern.length).toLowerCase() === lowerPattern) {
-                console.log(`[LogoCheck] Matched pattern: ${pattern}`);
+                //console.log(`[LogoCheck] Matched pattern: ${pattern}`);
                 return true; // Early exit on first match
             }
             pos++;

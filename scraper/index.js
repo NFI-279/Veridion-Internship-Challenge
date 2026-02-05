@@ -1,47 +1,93 @@
 import parquet from 'parquetjs-lite';
 import { fetchHTML } from './fetcher.js';
 import { parser } from './parser.js';
+import { downloadLogo } from './downloader.js';
+import fs from 'fs';
+import path from 'path';
+import { createObjectCsvWriter } from 'csv-writer';
 
-let reader = await parquet.ParquetReader.openFile('../data/logos.snappy.parquet');
-let cursor = reader.getCursor(['domain']);
+const BATCH_SIZE = 30;
+const CONF_THRESHOLD = 40;
 
-const batchSize = 10;
-let batch = [];
+const OUTPUT_JSON = './output/logos_metadata.json';
+const OUTPUT_CSV = './output/logos_metadata.csv';
+fs.mkdirSync(path.dirname(OUTPUT_JSON), { recursive: true });
 
-let record = null;
-while (record = await cursor.next()) {
-  
-  console.log(record);
-  batch.push(record);
+const reader = await parquet.ParquetReader.openFile('../data/logos.snappy.parquet');
+const cursor = reader.getCursor(['domain']);
 
-  if (batch.length === batchSize) {
-    const results = await Promise.all(batch.map(r => fetchHTML("https://" + r.domain)));
-
-    results.forEach((result, index) => {
-      if (!result.success) return;
-
-      const domain = batch[index].domain;
-      const baseUrl = "https://" + domain;
-
-      parser({ html: result.html, domain, baseUrl });
-    });
-
-    batch = []; // clear batch after processing
-  }                                     
-}
-
-
-if (batch.length > 0) {
-  const results = await Promise.all(batch.map(r => fetchHTML("https://" + r.domain)));
-
-  results.forEach((result, index) => {
-      if (!result.success) return;
-
-      const domain = batch[index].domain;
-      const baseUrl = "https://" + domain;
-
-      parser({ html: result.html, domain, baseUrl });
-    });
-}
-
+// Count total for progress
+let total = 0, record;
+while (record = await cursor.next()) total++;
 await reader.close();
+
+// Reopen for processing
+const reader2 = await parquet.ParquetReader.openFile('../data/logos.snappy.parquet');
+const cursor2 = reader2.getCursor(['domain']);
+
+let batch = [], completed = 0;
+const startTime = Date.now();
+const metadata = [];
+
+function logProgress() {
+  const elapsed = (Date.now() - startTime) / 1000;
+  const speed = completed / elapsed;
+  const percent = ((completed / total) * 100).toFixed(1);
+  const remaining = total - completed;
+  const eta = speed > 0 ? Math.round(remaining / speed) : 0;
+  process.stdout.write(
+    `\rProgress: ${completed}/${total} (${percent}%) | Speed: ${speed.toFixed(2)} sites/s | ETA: ${eta}s`
+  );
+}
+
+async function processBatch(batch) {
+  const results = await Promise.all(batch.map(r => fetchHTML(`https://${r.domain}`)));
+  const downloadPromises = [];
+
+  for (let i = 0; i < results.length; i++) {
+    completed++;
+    const result = results[i];
+    const domain = batch[i].domain;
+
+    if (result.success) {
+      const parsed = parser({ html: result.html, domain, baseUrl: `https://${domain}` });
+      if (parsed && parsed.confidence >= CONF_THRESHOLD) {
+        downloadPromises.push(downloadLogo(parsed));
+      }
+    }
+
+    logProgress();
+  }
+
+  const downloads = await Promise.all(downloadPromises);
+  downloads.forEach(d => { if (d) metadata.push(d); });
+}
+
+while (record = await cursor2.next()) {
+  batch.push(record);
+  if (batch.length >= BATCH_SIZE) {
+    await processBatch(batch);
+    batch = [];
+  }
+}
+
+// leftover
+if (batch.length) await processBatch(batch);
+await reader2.close();
+console.log('\nDone.');
+
+// Exporting metadata
+fs.writeFileSync(OUTPUT_JSON, JSON.stringify(metadata, null, 2));
+
+const csvWriter = createObjectCsvWriter({
+  path: OUTPUT_CSV,
+  header: [
+    { id: 'domain', title: 'domain' },
+    { id: 'filename', title: 'file' },
+    { id: 'confidence', title: 'confidence' },
+    { id: 'weak', title: 'weak' }
+  ]
+});
+await csvWriter.writeRecords(metadata);
+
+console.log(`Metadata exported to JSON & CSV`);
