@@ -52,7 +52,7 @@ async function processBatch(batch) {
     const domain = batch[i].domain;
 
     if (result.success) {
-      const parsed = parser({ html: result.html, domain, baseUrl: `https://${domain}` });
+      const parsed = parser({ html: result.html, domain, baseUrl: result.finalUrl || `https://${domain}` });
       if (parsed && parsed.confidence >= CONF_THRESHOLD) {
         downloadTasks.push(() => downloadLogo(parsed));
       }

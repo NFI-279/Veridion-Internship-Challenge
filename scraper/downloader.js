@@ -16,18 +16,21 @@ export async function downloadLogo({ url, domain, confidence, type }) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10000);
   try {
-    const res = await fetch(url, { signal: controller.signal });
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; VeridionInternshipBot/1.0)'
+      }
+    });
     if (!res.ok) return null;
 
     const buffer = Buffer.from(await res.arrayBuffer());
     const contentType = res.headers.get('content-type') || '';
 
     const ext =
-      contentType.includes('image/svg+xml') ? 'svg' :
-      contentType.includes('image/webp') ? 'webp' :
-      contentType.includes('image/jpeg') ? 'jpg' :
-      contentType.includes('image/png') ? 'png' :
-      resolveExtensionFromUrl(url) || 'png';
+     resolveExtensionFromContentType(contentType) ||
+      resolveExtensionFromUrl(url) ||
+      'png';
     
     const filename = normalizeFilename(domain, confidence < 70, ext);
     const filePath = path.join(OUTPUT_DIR, filename);
@@ -51,6 +54,17 @@ function resolveExtensionFromUrl(rawUrl) {
     if (pathname.endsWith('.png')) return 'png';
   } catch (err) {
     return null;
+  }
+  return null;
+}
+
+function resolveExtensionFromContentType(contentType) {
+  if (contentType.includes('image/svg+xml')) return 'svg';
+  if (contentType.includes('image/webp')) return 'webp';
+  if (contentType.includes('image/jpeg') || contentType.includes('image/jpg')) return 'jpg';
+  if (contentType.includes('image/png')) return 'png';
+  if (contentType.includes('image/x-icon') || contentType.includes('image/vnd.microsoft.icon')) {
+    return 'ico';
   }
   return null;
 }

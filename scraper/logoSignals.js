@@ -64,7 +64,8 @@ function extractDomain(url) { // Instead of using .slice and .split to get the d
     try {
         const hostname = new URL(url).hostname;
         const parsed = psl.parse(hostname);
-        return parsed.domain || hostname;
+        const registrable = parsed.domain || hostname;
+        return registrable.split('.')[0];
     } catch (err) {
         console.warn(`Couldn't parse domain from URL: ${url}`);
         return null;

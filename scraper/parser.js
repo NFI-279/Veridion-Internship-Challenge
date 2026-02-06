@@ -20,8 +20,9 @@ function scoreCandidate(c, domain) {
   const d = domain.split('.')[0].toLowerCase();
 
   if (c.type === 'icon') score += 30;
-  if (c.type === 'svg') score += 25;
+  if (c.type === 'svg') score += 10;
   if (c.type === 'meta') score += 20;
+  if (c.type === 'img') score += 10;
 
   if (c.src && /logo|brand/i.test(c.src)) score += 25;
   if (c.src && /favicon/i.test(c.src)) score += 15;
@@ -86,9 +87,10 @@ export function parser({ html, domain, baseUrl }) {
   }
 
   // Inline SVG placeholders (skip download)
-  $('svg').each((_, el) => {
-    candidates.push({ type: 'svg', src: baseUrl + '#inline-svg' });
-  });
+  // and only if we have no concrete URL candidates.
+  if (!candidates.length && $('svg').length > 0) {
+    candidates.push({ type: 'svg', src: `${baseUrl}#inline-svg` });
+  }
 
   // Score and pick best candidate
   const scored = candidates

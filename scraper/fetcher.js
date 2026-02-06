@@ -18,7 +18,7 @@ export async function fetchHTML(link, retried = false) {
             return { success: false, reason: "No logo signals" };
         }
         
-        return { success: true, html: data };
+         return { success: true, html: data, finalUrl: response.url || link };
     } catch (error) {
         if(!retried && shouldRetryWithHttp(error)){
             const httpLink = toHttp(link);
